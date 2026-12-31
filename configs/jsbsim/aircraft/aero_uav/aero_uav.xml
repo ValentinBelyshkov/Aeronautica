@@ -1,0 +1,102 @@
+<?xml version="1.0"?>
+<!-- Small trainer UAV, 3.2 kg. Same coefficients as Airframe._plane in sim/core/airframe.gd (attached flow).
+     Thrust and ground contact come from the simulator as external forces. -->
+<fdm_config name="aero_uav" version="2.0" release="ALPHA">
+  <fileheader><author>Aeronautica</author><description>Trainer UAV</description></fileheader>
+  <metrics>
+    <wingarea unit="M2">0.55</wingarea><wingspan unit="M">1.9</wingspan><chord unit="M">0.30</chord>
+    <htailarea unit="M2">0.1</htailarea><htailarm unit="M">0.8</htailarm>
+    <vtailarea unit="M2">0.05</vtailarea><vtailarm unit="M">0.8</vtailarm>
+    <location name="AERORP" unit="M"><x>0</x><y>0</y><z>0</z></location>
+    <location name="EYEPOINT" unit="M"><x>0</x><y>0</y><z>0</z></location>
+    <location name="VRP" unit="M"><x>0</x><y>0</y><z>0</z></location>
+  </metrics>
+  <mass_balance>
+    <ixx unit="KG*M2">0.25</ixx><iyy unit="KG*M2">0.30</iyy><izz unit="KG*M2">0.50</izz>
+    <emptywt unit="KG">3.2</emptywt>
+    <location name="CG" unit="M"><x>0</x><y>0</y><z>0</z></location>
+  </mass_balance>
+  <ground_reactions/>
+  <propulsion/>
+  <external_reactions>
+    <force name="fx" frame="BODY"><location unit="M"><x>0</x><y>0</y><z>0</z></location><direction><x>1</x><y>0</y><z>0</z></direction></force>
+    <force name="fy" frame="BODY"><location unit="M"><x>0</x><y>0</y><z>0</z></location><direction><x>0</x><y>1</y><z>0</z></direction></force>
+    <force name="fz" frame="BODY"><location unit="M"><x>0</x><y>0</y><z>0</z></location><direction><x>0</x><y>0</y><z>1</z></direction></force>
+  </external_reactions>
+  <flight_control name="none">
+    <property value="0">ext/ail</property><property value="0">ext/elev</property><property value="0">ext/rud</property>
+    <property value="0">ext/l-lbsft</property><property value="0">ext/m-lbsft</property><property value="0">ext/n-lbsft</property>
+  </flight_control>
+  <aerodynamics>
+    <axis name="LIFT">
+      <function name="aero/lift"><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property>
+        <sum>
+          <table><independentVar>aero/alpha-rad</independentVar><tableData>
+            -1.57 0.0
+            -0.60 -0.62
+            -0.35 -0.80
+            -0.26 -0.96
+            -0.20 -0.68
+             0.00 0.28
+             0.20 1.24
+             0.26 1.30
+             0.35 0.95
+             0.60 0.70
+             1.57 0.0
+          </tableData></table>
+          <product><value>6.0</value><property>aero/ci2vel</property><property>velocities/q-aero-rad_sec</property></product>
+          <product><value>-0.0875</value><property>ext/elev</property></product>
+        </sum></product></function>
+    </axis>
+    <axis name="DRAG">
+      <function name="aero/drag"><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property>
+        <sum>
+          <table><independentVar>aero/alpha-rad</independentVar><tableData>
+            -1.57 1.60
+            -0.60 0.56
+            -0.35 0.26
+            -0.20 0.063
+             0.00 0.040
+             0.10 0.070
+             0.20 0.127
+             0.35 0.28
+             0.60 0.57
+             1.57 1.60
+          </tableData></table>
+          <product><value>0.35</value><property>aero/beta-rad</property><property>aero/beta-rad</property></product>
+        </sum></product></function>
+    </axis>
+    <axis name="SIDE">
+      <function name="aero/side"><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><value>-0.35</value><property>aero/beta-rad</property></product></function>
+    </axis>
+    <axis name="ROLL">
+      <function name="aero/roll"><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>metrics/bw-ft</property>
+        <sum>
+          <product><value>-0.05</value><property>aero/beta-rad</property></product>
+          <product><value>-0.45</value><property>aero/bi2vel</property><property>velocities/p-aero-rad_sec</property></product>
+          <product><value>0.10</value><property>aero/bi2vel</property><property>velocities/r-aero-rad_sec</property></product>
+          <product><value>0.075</value><property>ext/ail</property></product>
+        </sum></product></function>
+      <function name="ext/roll"><property>ext/l-lbsft</property></function>
+    </axis>
+    <axis name="PITCH">
+      <function name="aero/pitch"><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>metrics/cbarw-ft</property>
+        <sum>
+          <product><value>-0.75</value><property>aero/alpha-rad</property></product>
+          <product><value>-14.0</value><property>aero/ci2vel</property><property>velocities/q-aero-rad_sec</property></product>
+          <product><value>0.33</value><property>ext/elev</property></product>
+        </sum></product></function>
+      <function name="ext/pitch"><property>ext/m-lbsft</property></function>
+    </axis>
+    <axis name="YAW">
+      <function name="aero/yaw"><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>metrics/bw-ft</property>
+        <sum>
+          <product><value>0.07</value><property>aero/beta-rad</property></product>
+          <product><value>-0.03</value><property>aero/bi2vel</property><property>velocities/p-aero-rad_sec</property></product>
+          <product><value>-0.14</value><property>aero/bi2vel</property><property>velocities/r-aero-rad_sec</property></product>
+          <product><value>0.025</value><property>ext/rud</property></product>
+        </sum></product></function>
+      <function name="ext/yaw"><property>ext/n-lbsft</property></function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

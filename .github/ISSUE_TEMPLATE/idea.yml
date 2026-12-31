@@ -1,0 +1,8 @@
+name: Идея
+description: Чего не хватает
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: Что нужно и зачем}
+    validations: {required: true}

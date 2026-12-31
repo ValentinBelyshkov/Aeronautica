@@ -1,0 +1,9 @@
+{
+	"name": "square",
+	"title": "Квадрат 30 м",
+	"alt": 10,
+	"tolerance": 1.5,
+	"hold": 2,
+	"points": [[30, 0, 10], [30, 30, 15], [0, 30, 15], [0, 0, 10]],
+	"limits": {"point_error_m": 1.5, "ekf_error_m": 3.0, "landing_error_m": 2.0, "tilt_deg": 40, "rtf_min": 0.95, "fps_avg": 30}
+}

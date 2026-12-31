@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!-- Quadcopter as a rigid body, 1.5 kg. Motor thrust, drag and ground contact come from the simulator as external forces. -->
+<fdm_config name="aero_body" version="2.0" release="ALPHA">
+  <fileheader><author>Aeronautica</author><description>Quadcopter body</description></fileheader>
+  <metrics>
+    <wingarea unit="M2">0.55</wingarea><wingspan unit="M">1.9</wingspan><chord unit="M">0.30</chord>
+    <htailarea unit="M2">0.1</htailarea><htailarm unit="M">0.8</htailarm>
+    <vtailarea unit="M2">0.05</vtailarea><vtailarm unit="M">0.8</vtailarm>
+    <location name="AERORP" unit="M"><x>0</x><y>0</y><z>0</z></location>
+    <location name="EYEPOINT" unit="M"><x>0</x><y>0</y><z>0</z></location>
+    <location name="VRP" unit="M"><x>0</x><y>0</y><z>0</z></location>
+  </metrics>
+  <mass_balance>
+    <ixx unit="KG*M2">0.0347</ixx><iyy unit="KG*M2">0.0458</iyy><izz unit="KG*M2">0.0977</izz>
+    <emptywt unit="KG">1.5</emptywt>
+    <location name="CG" unit="M"><x>0</x><y>0</y><z>0</z></location>
+  </mass_balance>
+  <ground_reactions/>
+  <propulsion/>
+  <external_reactions>
+    <force name="fx" frame="BODY"><location unit="M"><x>0</x><y>0</y><z>0</z></location><direction><x>1</x><y>0</y><z>0</z></direction></force>
+    <force name="fy" frame="BODY"><location unit="M"><x>0</x><y>0</y><z>0</z></location><direction><x>0</x><y>1</y><z>0</z></direction></force>
+    <force name="fz" frame="BODY"><location unit="M"><x>0</x><y>0</y><z>0</z></location><direction><x>0</x><y>0</y><z>1</z></direction></force>
+  </external_reactions>
+  <flight_control name="none">
+    <property value="0">ext/ail</property><property value="0">ext/elev</property><property value="0">ext/rud</property>
+    <property value="0">ext/l-lbsft</property><property value="0">ext/m-lbsft</property><property value="0">ext/n-lbsft</property>
+  </flight_control>
+  <aerodynamics>
+    <axis name="ROLL">
+      <function name="ext/roll"><property>ext/l-lbsft</property></function>
+    </axis>
+    <axis name="PITCH">
+      <function name="ext/pitch"><property>ext/m-lbsft</property></function>
+    </axis>
+    <axis name="YAW">
+      <function name="ext/yaw"><property>ext/n-lbsft</property></function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

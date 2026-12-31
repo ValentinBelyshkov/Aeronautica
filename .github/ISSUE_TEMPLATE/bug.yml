@@ -1,0 +1,20 @@
+name: Ошибка
+description: Что-то работает не так
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: Что делали и что увидели}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Версия, placeholder: "0.3.1"}
+    validations: {required: true}
+  - type: input
+    id: pc
+    attributes: {label: Windows или Linux, видеокарта, пульт или шлем}
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи
+      description: "Папка %APPDATA%\\Godot\\app_userdata\\Aeronautica\\logs и sitl.log из %USERPROFILE%\\.aeronautica\\sitl. В них может быть имя пользователя Windows, проверьте перед отправкой."

@@ -1,0 +1,6 @@
+{
+	"wsl_distro": "Ubuntu-22.04",
+	"ardupilot": "~/ardupilot",
+	"python": "python",
+	"godot": "path/to/Godot_v4.7-stable"
+}

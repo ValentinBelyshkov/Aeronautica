@@ -1,0 +1,13 @@
+.godot/
+*.import
+/runs/
+/data/
+/configs/local.json
+__pycache__/
+*.pyc
+/build/
+# map module and internal notes: not published
+/sim/map/
+/docs/internal/
+/sim/export_presets.cfg
+/sim/override.cfg
