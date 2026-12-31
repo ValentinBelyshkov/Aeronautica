@@ -4,7 +4,7 @@
 
 **Aeronautica** is a drone simulator that flies the real ArduPilot autopilot. Build your own aircraft, see whether it can take off, and fly it with your radio. Nothing to install.
 
-<p align="center"><a href="docs/media/aeronautica.mp4"><img src="docs/media/preview.webp" alt="Flying in the simulator" width="100%"></a><br><sub>Click for the full video</sub></p>
+<p align="center"><a href="https://github.com/ValentinBelyshkov/Aeronautica/raw/master/docs/media/aeronautica.mp4"><img src="docs/media/preview.webp" alt="Flying in the simulator" width="100%"></a><br><sub>Click to download the full video (29 s, 4 MB)</sub></p>
 
 ## Download
 

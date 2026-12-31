@@ -12,7 +12,7 @@
 
 **Aeronautica** — это симулятор дронов, в котором летает настоящий автопилот ArduPilot. Соберите свой аппарат, проверьте, взлетит ли он, и полетайте с пультом. Устанавливать ничего не нужно.
 
-<p align="center"><a href="docs/media/aeronautica.mp4"><img src="docs/media/preview.webp" alt="Полёт в симуляторе" width="100%"></a><br><sub>Нажмите, чтобы посмотреть видео целиком</sub></p>
+<p align="center"><a href="https://github.com/ValentinBelyshkov/Aeronautica/raw/master/docs/media/aeronautica.mp4"><img src="docs/media/preview.webp" alt="Полёт в симуляторе" width="100%"></a><br><sub>Нажмите, чтобы скачать видео целиком (29 с, 4 МБ)</sub></p>
 
 ## Скачать
 
