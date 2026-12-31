@@ -34,18 +34,19 @@ s('graphics', panel=True)
 time.sleep(1)
 s('screenshot', name='vr_settings')
 for k in (1, 2):                    # twice: the headset may be plugged in after the first try
+    s('weather', clouds=0.77)       # a new start is known by the usual weather
     s('vr', button=True)
-    s, gone = None, False
+    new = False
     for _ in range(80):
         time.sleep(0.4)
         try:
             s = A.Sim(8792)
-            s('status')
-            if gone:
+            new = s('status')['weather']['clouds'] != 0.77
+            if new:
                 break
         except (OSError, ConnectionError):
-            s, gone = None, True
-    ok('перезапуск кнопкой, раз %d' % k, gone and s is not None)
+            pass
+    ok('перезапуск кнопкой, раз %d' % k, new)
 time.sleep(1)
 s('screenshot', name='vr_restarted')
 s('quit')
