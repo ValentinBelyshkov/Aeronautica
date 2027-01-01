@@ -21,6 +21,7 @@ var note := ""
 var steps := 0
 var seed_ := 1
 var closed := false
+var _show := {}                    # state for the model, filled every frame
 var _arming := false
 var rc := []                       # RC channels; empty = SITL keeps its own (throttle down)
 
@@ -120,7 +121,14 @@ func _sense() -> void:
 func _process(dt: float) -> void:
 	show_pose()
 	ap.poll()
-	Models.spin(model, throttle(), dt)
+	_show["throttle"] = throttle()
+	_show["pwm"] = link.pwm
+	_show["armed"] = ap.mav.armed
+	_show["speed"] = phys.st.v.dot(phys.st.att.x) if kind == "rover" else phys.st.v.length()
+	_show["airspeed"] = frame.airspeed
+	_show["climb"] = -phys.st.v.z
+	_show["steer"] = clampf((link.pwm[0] - 1500.0) / 500.0, -1.0, 1.0) if link.connected else 0.0
+	Models.drive(model, _show, dt)
 	if track.is_empty() or track[-1].distance_to(position) > 0.7:
 		track.append(position)
 		if track.size() > 1500:

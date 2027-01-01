@@ -1,138 +1,189 @@
-## Trees with real leaves near the camera. Textures are drawn by code, no asset files.
+## Trees and grass: reads meshes and textures made by art/world.py, sets levels of detail, materials and wind.
+## A tree from elsewhere works too: a glb with L0, L1, L2 (materials "bark" and "leaf") and a far sheet from art/world_bake.gd.
 class_name Foliage
 extends RefCounted
 
-static var _mats := {}
+const TEX := "res://assets/textures/world_%s.res"
+const TREES := [                       # glb, bark set, leaf tone, light through the leaves, black foot
+	["world_tree_0", "bark_spruce", Color(0.98, 1.0, 1.0), 0.25, 0.0], ["world_tree_1", "bark_birch", Color(1.0, 1.0, 0.95), 0.7, 1.0], ["world_tree_2", "bark_oak", Color(0.97, 1.0, 0.95), 0.55, 0.0],
+	["world_tree_3", "bark_spruce", Color(0.9, 0.98, 1.0), 0.25, 0.0], ["world_tree_4", "bark_birch", Color(1.0, 1.0, 0.95), 0.7, 1.0], ["world_tree_5", "bark_oak", Color(1.0, 1.0, 0.95), 0.55, 0.0]]
+const LOD_ERROR := [0.055, 0.15]       # metres: L1 and L2 appear when this is smaller than a pixel (times the threshold of the preset)
+const GRASS_ERROR := 0.022
+const LAWN_SHARE := 0.55         # of the distance up to which grass is shown
+
+static var _cache := {}
+static var _asked: Array[String] = []
+static var mats: Array[ShaderMaterial] = []      # everything that moves with the wind
 
 
-static func tree(v: int) -> ArrayMesh:
-	return _spruce(v) if v % 3 == 0 else _leafy(v)
+static func tex(name: String) -> Texture2D:
+	return load(TEX % name)
 
 
-static func _blob(img: Image, c: Vector2, ang: float, l: float, w: float, col: Color) -> void:
-	var d := Vector2(cos(ang), sin(ang))
-	var n := Vector2(-d.y, d.x)
-	for y in range(maxi(int(c.y - l), 0), mini(int(c.y + l) + 1, img.get_height())):
-		for x in range(maxi(int(c.x - l), 0), mini(int(c.x + l) + 1, img.get_width())):
-			var p := Vector2(x, y) - c
-			var u := p.dot(d) / l
-			var h := p.dot(n) / (w * (1.0 - 0.45 * u))
-			if u * u + h * h < 1.0:
-				img.set_pixel(x, y, Color(col * (0.88 + 0.22 * absf(h)) if absf(h) > 0.12 else col * 1.25, 1.0))
+## Starts to read files in other threads; fetch() waits for them and keeps them. Files that do not exist are left out
+static func ask(paths: Array) -> void:
+	for p in paths:
+		if not _cache.has(p) and not p in _asked and ResourceLoader.exists(p):
+			ResourceLoader.load_threaded_request(p, "", true)
+			_asked.append(p)
 
 
-static func _mat(kind: String) -> ShaderMaterial:
-	if _mats.has(kind):
-		return _mats[kind]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
-	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-	if kind == "leaf":
-		img.fill(Color(0.35, 0.42, 0.16, 0.0))
-		for i in 95:
-			var r := 104.0 * sqrt(rng.randf())
-			var a := rng.randf() * TAU
-			_blob(img, Vector2(128, 128) + Vector2(cos(a), sin(a)) * r, a + rng.randf_range(-0.9, 0.9), rng.randf_range(13, 20), rng.randf_range(6, 9),
-				Color(0.42, 0.50, 0.19) * rng.randf_range(0.6, 1.15))
-	else:
-		img.fill(Color(0.17, 0.25, 0.14, 0.0))
-		for i in 330:                 # a flat spruce branch, root on the left
-			var u := i / 330.0
-			var side := 1.0 if i % 2 else -1.0
-			var root := Vector2(6 + 236 * u, 128)
-			var ln := (1.0 - u * 0.86) * 104.0 * rng.randf_range(0.7, 1.0)
-			var dir := Vector2(0.62, side * 0.78)
-			var base := Color(0.17, 0.27, 0.14) * rng.randf_range(0.65, 1.25)
-			for k in int(ln):
-				var p := root + dir * k + Vector2(0, 0.0012 * k * k * side * -1.0)
-				if (k / 3 + i) % 5 == 4:
-					continue
-				for o in 2:
-					var q := Vector2i(p) + Vector2i(o, 0)
-					if q.x >= 0 and q.y >= 0 and q.x < 256 and q.y < 256:
-						img.set_pixelv(q, Color(base * (0.8 + 0.5 * k / 104.0), 1.0))
-	img.generate_mipmaps()
+static func fetch() -> void:
+	for p in _asked:
+		_cache[p] = ResourceLoader.load_threaded_get(p)
+	_asked.clear()
+
+
+static func material(shader: String, params: Dictionary, windy := true) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/leaves.gdshader")
-	m.set_shader_parameter("tex", ImageTexture.create_from_image(img))
-	m.set_shader_parameter("sway", 1.0 if kind == "leaf" else 0.5)
-	_mats[kind] = m
+	m.shader = load("res://shaders/%s.gdshader" % shader)
+	for k in params:
+		m.set_shader_parameter(k, params[k])
+	if windy:
+		m.set_shader_parameter("sway", 1.0)
+		mats.append(m)
 	return m
 
 
-static func _card(st: SurfaceTool, c: Vector3, x: Vector3, y: Vector3, n: Vector3, col: Color) -> void:
-	var p := [c - x - y, c + x - y, c + x + y, c - x + y]
-	var uv := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-	for i in [0, 1, 2, 0, 2, 3]:
-		st.set_color(col)
-		st.set_normal(n)
-		st.set_uv(uv[i])
-		st.add_vertex(p[i])
+static func set_all(param: String, v) -> void:
+	for m in mats:
+		m.set_shader_parameter(param, v)
 
 
-static func _join(k: Kit, st: SurfaceTool, m: Material) -> ArrayMesh:
-	var out := k.build()
-	st.commit(out)
-	out.surface_set_material(out.get_surface_count() - 1, m)
+## All meshes of a glb: name -> mesh
+static func meshes(file: String) -> Dictionary:
+	if not _cache.has(file):
+		var d := {}
+		var sc := ModelRig.load_glb(file)
+		for m in sc.find_children("*", "MeshInstance3D", true, false):
+			d[String(m.name)] = m.mesh
+		sc.free()
+		_cache[file] = d
+	return _cache[file]
+
+
+## One mesh whose levels are separate models: all vertices together, a list of triangles for each level
+static func levels(list: Array, errors: Array, materials: Dictionary) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for name in materials:
+		var all := []
+		all.resize(Mesh.ARRAY_MAX)
+		var idx := []
+		for l in list.size():
+			var m: ArrayMesh = list[l]
+			var found := PackedInt32Array()
+			for s in m.get_surface_count():
+				if m.surface_get_material(s).resource_name != name:
+					continue
+				var a := m.surface_get_arrays(s)
+				var base: int = 0 if all[0] == null else all[0].size()
+				for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+					if a[k] != null and (base == 0 or all[k] != null):
+						if base == 0:
+							all[k] = a[k]
+						else:
+							all[k].append_array(a[k])
+				found = a[Mesh.ARRAY_INDEX]
+				for i in found.size():
+					found[i] += base
+			idx.append(found)
+		all[Mesh.ARRAY_INDEX] = idx[0]
+		var lods := {}
+		for l in range(1, idx.size()):
+			if idx[l].size():
+				lods[errors[l - 1]] = idx[l]
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all, [], lods)
+		out.surface_set_material(out.get_surface_count() - 1, materials[name])
 	return out
 
 
-static func _leafy(v: int) -> ArrayMesh:
-	var birch := v % 3 == 1
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 300 + v
-	var k := Kit.new()
-	var bark := Kit.mat(Color(0.62, 0.6, 0.55) if birch else Color(0.15, 0.11, 0.08), 0.95)
-	var ht := 8.2 if birch else 7.0
-	var c := Vector3(0, ht * 0.62, 0)
-	var r := Vector3(1.9, ht * 0.40, 1.9) if birch else Vector3(2.9, ht * 0.40, 2.9)
-	k.rod(bark, Vector3.ZERO, Vector3(0.1, ht * 0.85, 0.05), 0.16 if birch else 0.24, 0.04, 9)
-	var tint := Color(1.0, 1.02, 0.8) if birch else Color(0.68, 0.82, 0.62)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 9:
-		var a := i * 2.4
-		var d := Vector3(cos(a), rng.randf_range(0.25, 0.8), sin(a)).normalized()
-		var y := ht * rng.randf_range(0.28, 0.6)
-		k.rod(bark, Vector3(0, y, 0), Vector3(0, y, 0) + d * r.x * 0.85, 0.05, 0.012, 5)
-	for i in 105:
-		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-		var f := pow(rng.randf(), 0.4)
-		var lump := 0.82 + 0.25 * sin(d.x * 5.0 + v) * cos(d.z * 4.0 + d.y * 3.0)
-		var p := c + d * r * f * lump
-		var x := Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized()
-		var y := x.cross(d if absf(x.dot(d)) < 0.95 else Vector3.UP).normalized()
-		var s := rng.randf_range(0.55, 0.9) * (0.85 if birch else 1.1)
-		var light := lerpf(0.42, 1.12, f) * lerpf(0.75, 1.1, d.y * 0.5 + 0.5) * rng.randf_range(0.85, 1.12)
-		_card(st, p, x * s, y * s, (d + Vector3(0, 0.35, 0)).normalized(), Color(tint * light, 1.0))
-	return _join(k, st, _mat("leaf"))
+static func tree(v: int) -> ArrayMesh:
+	var key := "tree%d" % v
+	if not _cache.has(key):
+		var t: Array = TREES[v]
+		var m := {
+			"bark": material("world_bark", {"tex_a": tex(t[1] + "_a"), "tex_n": tex(t[1] + "_n"), "foot_dark": t[4]}),
+			"leaf": material("world_leaf", {"tex_a": tex("cards_a"), "tex_n": tex("cards_n"), "tone": t[2], "through": t[3]})}
+		var file := ready_mesh(v)
+		if ResourceLoader.exists(file):
+			_cache[key] = load(file)
+			for i in 2:
+				_cache[key].surface_set_material(i, m.values()[i])
+		else:
+			_cache[key] = merged(v, m)
+	return _cache[key]
 
 
-static func _spruce(v: int) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 300 + v
-	var k := Kit.new()
-	var ht := 10.0
-	k.rod(Kit.mat(Color(0.16, 0.115, 0.08), 1.0), Vector3.ZERO, Vector3(0, ht * 0.97, 0), 0.17, 0.02, 8)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tiers := 15
-	for i in tiers:
-		var u := i / float(tiers - 1)
-		var y := lerpf(1.1, ht * 0.95, pow(u, 0.9))
-		var l := lerpf(2.35, 0.35, u) * rng.randf_range(0.9, 1.1)
-		var n := 8 if u < 0.6 else 5
-		for j in n:
-			var a := (j + rng.randf_range(-0.25, 0.25)) * TAU / n + i * 0.7
-			var o := Vector3(cos(a), 0, sin(a))
-			var d := (o + Vector3(0, lerpf(-0.42, 0.45, u) + rng.randf_range(-0.1, 0.1), 0)).normalized()
-			var side := Vector3(-sin(a), rng.randf_range(-0.25, 0.25), cos(a)).normalized()
-			var ln := l * rng.randf_range(0.85, 1.12)
-			var col := Color(Color(1, 1, 1) * lerpf(0.7, 1.1, u) * rng.randf_range(0.85, 1.15), 1.0)
-			var nn := (o + Vector3(0, 0.55, 0)).normalized()
-			_card(st, Vector3(0, y, 0) + d * ln * 0.5, d * ln * 0.5, side * ln * 0.36, nn, col)
-			_card(st, Vector3(0, y - 0.05, 0) + d * ln * 0.5, d * ln * 0.5, (side * 0.45 + Vector3(0, 0.75, 0)).normalized() * ln * 0.27, nn, col * 0.85)
-	for j in 3:                      # top
-		var a := j * TAU / 3.0
-		_card(st, Vector3(0, ht * 0.97, 0), Vector3(0, 0.6, 0), Vector3(cos(a), 0, sin(a)) * 0.2, Vector3(cos(a), 0.6, sin(a)).normalized(), Color(1.1, 1.1, 1.1))
-	return _join(k, st, _mat("spruce"))
+## The three levels in one mesh, put together by art/world_bake.gd beforehand, because it takes time
+static func ready_mesh(v: int) -> String:
+	return TEX % ("tree_%d_mesh" % v)
+
+
+static func merged(v: int, m: Dictionary) -> ArrayMesh:
+	var d := meshes(TREES[v][0])
+	return levels([d["L0"], d["L1"], d["L2"]], LOD_ERROR, m)
+
+
+## Label twin of a detailed tree: the same mesh with materials that cut and move the same way
+static func tree_label() -> Array:
+	if not _cache.has("tree_label"):
+		_cache["tree_label"] = [material("world_bark_label", {"cls": float(Labeler.TREE)}), material("world_leaf_label", {"cls": float(Labeler.TREE), "tex_a": tex("cards_a")})]
+	return _cache["tree_label"]
+
+
+## Centre (xyz) and radius (w) of the ball around a tree
+static func ball(m: Mesh) -> Vector4:
+	var b := m.get_aabb()
+	var c := b.get_center()
+	c.x = 0.0
+	c.z = 0.0
+	var r := Vector2(maxf(absf(b.position.x), b.end.x), maxf(absf(b.position.z), b.end.z))
+	return Vector4(c.x, c.y, c.z, maxf(b.size.y * 0.5, maxf(r.x, r.y)) * 1.06)
+
+
+## Far version of a tree: [mesh, material, label material]
+static func far_tree(v: int) -> Array:
+	var key := "far%d" % v
+	if not _cache.has(key):
+		var b := ball(tree(v))
+		var q := QuadMesh.new()
+		q.custom_aabb = AABB(Vector3(-b.w, b.y - b.w, -b.w), Vector3.ONE * b.w * 2.0)
+		var box := tree(v).get_aabb()
+		var wide := maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z))
+		var t := {"tex_a": tex("tree_%d_a" % v), "ball": b, "slim": minf(wide * 1.08 / b.w, 1.0)}
+		_cache[key] = [q, material("world_far_tree", t.merged({"tex_n": tex("tree_%d_n" % v), "tone": TREES[v][2], "through": TREES[v][3], "dim": 0.58 if v % 3 == 0 else 0.78})),
+			material("world_far_tree_label", t.merged({"cls": float(Labeler.TREE)}))]
+	return _cache[key]
+
+
+## Direction from the tree to the camera for a point 0..1 of the sheet: upper half sphere on a square
+static func view_dir(g: Vector2) -> Vector3:
+	var e := g * 2.0 - Vector2.ONE
+	var p := Vector2(e.x + e.y, e.x - e.y) * 0.5
+	return Vector3(p.x, 1.0 - absf(p.x) - absf(p.y), p.y).normalized()
+
+
+static func view_basis(d: Vector3) -> Basis:
+	var x := Vector3.RIGHT if absf(d.y) > 0.999 else Vector3.UP.cross(d).normalized()
+	return Basis(x, d.cross(x), d)
+
+
+## Scanned kinds -> [picture, colour]: the scans were taken in other light than the ground
+const PLANTS := {"tuft": ["two", Vector3(0.85, 0.95, 0.7)], "dry": ["one", Vector3(1.8, 1.6, 1.2)],
+	"bloom": ["dandelion", Vector3(1.3, 1.3, 1.1)], "yarrow": ["celandine", Vector3(1.2, 1.2, 1.0)], "nettle": ["nettle", Vector3(1.4, 1.5, 1.2)]}
+
+
+
+static func grass(kind: String) -> ArrayMesh:
+	var key := "grass_" + kind
+	if not _cache.has(key):
+		# the short lawn is the dearest kind and the first one that cannot be told from the ground
+		var mat := material("grass", {"macro": tex("macro_mask"), "share": LAWN_SHARE if kind == "lawn" else 1.0})
+		var scan: bool = PLANTS.has(kind)
+		if scan:
+			mat.set_shader_parameter("scan", true)
+			mat.set_shader_parameter("leaf_a", tex("plant_%s_a" % PLANTS[kind][0]))
+			mat.set_shader_parameter("grade", PLANTS[kind][1])
+		var d := meshes("scan_grass" if scan else "world_grass")
+		_cache[key] = levels([d[kind + "0"], d[kind + "1"]], [GRASS_ERROR], {PLANTS[kind][0] if scan else "grass": mat})
+	return _cache[key]

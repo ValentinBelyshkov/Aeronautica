@@ -49,6 +49,8 @@ python py/aeronautica.py takeoff id=0 alt=15
 | `screenshot` | `name` | снимок окна в `runs/shots` |
 | `onboard` | `name` | снимок бортовой камеры и рамки объектов |
 | `record` | `on`, `name` | запись полёта |
+| `dataset` | `count`, `scenario`, `classes`, `width`, `height`, `seed`, `val`, `masks`, `depth`, `name` | начать датасет, отвечает сразу; ход виден в `status` |
+| `dataset_stop` | | остановить генерацию, готовые кадры останутся |
 | `graphics` | `preset` | `low`, `medium`, `high`, `ultra` |
 | `quit` | | закрыть программу |
 
@@ -60,4 +62,4 @@ python py/aeronautica.py takeoff id=0 alt=15
 claude mcp add aeronautica -- python <путь>/py/mcp_server.py
 ```
 
-Инструменты: `sim_start`, `sim_quit`, `sim_status`, `fly`, `takeoff`, `goto`, `set_mode`, `weather`, `screenshot`, `run_mission`, `repeat_run`, `list_runs`. Они управляют только симуляцией, до настоящего аппарата не достают.
+Инструменты: `sim_start`, `sim_quit`, `sim_status`, `fly`, `takeoff`, `goto`, `set_mode`, `weather`, `screenshot`, `run_mission`, `repeat_run`, `list_runs`, `make_dataset`, `dataset_status`, `dataset_stop`. Они управляют только симуляцией, до настоящего аппарата не достают.

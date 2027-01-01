@@ -102,6 +102,7 @@ NOTICE = '''Aeronautica includes separate programs and libraries of other author
   source: https://github.com/ArduPilot/ardupilot/tree/%s
 - Cygwin runtime libraries (sitl/cyg*.dll), LGPL-3.0-or-later (licenses/Cygwin-LGPL-3.0.txt) and GPL with runtime exceptions, source: https://cygwin.com
 - Godot Engine, MIT, licenses/Godot-MIT.txt and licenses/Godot-thirdparty.txt
+- People: Microsoft Rocketbox, MIT, licenses/Rocketbox-MIT.txt. Skies, surfaces, plants, things: Poly Haven and ambientCG, CC0
 - Python runtime (runner/), PSF License, licenses/Python.txt
 '''
 

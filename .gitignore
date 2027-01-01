@@ -11,3 +11,6 @@ __pycache__/
 /docs/internal/
 /sim/export_presets.cfg
 /sim/override.cfg
+# pictures Godot takes out of the .glb files by itself
+/sim/assets/models/*.jpg
+/sim/assets/models/*.png

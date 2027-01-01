@@ -13,7 +13,27 @@ static func make(what: String, variant := 0) -> ArrayMesh:
 
 
 static func class_of(kind: String) -> int:
-	return {"copter": Labeler.DRONE, "plane": Labeler.PLANE, "rover": Labeler.ROVER, "person": Labeler.PERSON, "car": Labeler.CAR}[kind]
+	return {"copter": Labeler.DRONE, "plane": Labeler.PLANE, "rover": Labeler.ROVER, "person": Labeler.PERSON, "car": Labeler.CAR, "bird": Labeler.BIRD}[kind]
+
+
+const RIGS := {"copter": "air", "plane": "air", "rover": "ground", "car": "ground", "person": "live", "bird": "live"}
+
+
+## Detailed animated model with its label, or null when there is none yet (then the simple one is used)
+static func rig(kind: String, variant := 0, build: Build = null) -> ModelRig:
+	var p := "res://world/models_%s.gd" % RIGS.get(kind, "none")
+	if not ResourceLoader.exists(p):
+		return null
+	var r: ModelRig = load(p).make_rig(kind, variant, build)
+	if r == null:
+		return null
+	r.kind = kind
+	r.variant = variant
+	var inst := Labeler.new_instance(class_of(kind), r)
+	r.set_meta("inst", inst)
+	for m in r.meshes():
+		Labeler.tag(m, class_of(kind), inst)
+	return r
 
 
 const BODY := [Color(0.93, 0.94, 0.95), Color(0.09, 0.1, 0.11), Color(0.92, 0.36, 0.06), Color(0.12, 0.3, 0.6), Color(0.35, 0.38, 0.28)]
@@ -21,6 +41,9 @@ const BODY := [Color(0.93, 0.94, 0.95), Color(0.09, 0.1, 0.11), Color(0.92, 0.36
 
 ## Vehicle node with spinning propellers (meta "props") and its label instance
 static func vehicle(kind: String, variant := 0, build: Build = null) -> Node3D:
+	var detailed := rig(kind, variant, build)
+	if detailed:
+		return detailed
 	var root := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = _built(build, variant) if build else make(kind, variant)
@@ -70,7 +93,18 @@ static func vehicle(kind: String, variant := 0, build: Build = null) -> Node3D:
 	return root
 
 
+## Moves the parts of any vehicle model. s: see ModelRig.animate
+static func drive(root: Node3D, s: Dictionary, dt: float) -> void:
+	if root is ModelRig:
+		root.animate(s, dt)
+	else:
+		spin(root, s.get("throttle", 0.0), dt)
+
+
 static func spin(root: Node3D, throttle: float, dt: float) -> void:
+	if root is ModelRig:
+		root.animate({"throttle": throttle, "armed": throttle > 0.0}, dt)
+		return
 	for p in root.get_meta("props", []):
 		if throttle > 0.02:
 			p.rotate_object_local(Vector3(0, 0, 1), float(p.get_meta("dir")) * (6.0 + 40.0 * throttle) * dt * 2.0)

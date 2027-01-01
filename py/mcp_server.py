@@ -39,6 +39,14 @@ TOOLS = {
                      'mission is a name from configs/missions; or give points [[east, north, alt], ...] from the take-off place.',
                      {'mission': STR, 'points': {'type': 'array', 'items': {'type': 'array', 'items': NUM, 'minItems': 3, 'maxItems': 3}}, 'physics': PHYS, 'seed': INT, 'name': STR}),
     'repeat_run': T('Fly again exactly as the passport of a run says and compare the results.', {'run': STR}, ['run']),
+    'make_dataset': T('Start generating a labelled dataset (YOLO, COCO, masks, depth). Answers at once; watch it with dataset_status. About 150-300 frames a minute. '
+                      'scenario: sky = drones, planes and birds against the sky; range = all classes on the ground and in the air.',
+                      {'count': dict(INT, minimum=1, maximum=100000), 'scenario': {'type': 'string', 'enum': ['sky', 'range']},
+                       'classes': {'type': 'array', 'items': {'type': 'string', 'enum': ['drone', 'plane', 'rover', 'person', 'car', 'bird']}, 'description': 'default: all of the scenario'},
+                       'width': INT, 'height': INT, 'seed': dict(INT, description='same seed, same labels'), 'val': dict(NUM, description='share of the validation part, default 0.15'),
+                       'masks': {'type': 'boolean'}, 'depth': {'type': 'boolean'}, 'name': STR}, ['count']),
+    'dataset_status': T('Progress of the generation. When it is over, checks the labels and builds report.html.', {'name': dict(STR, description='folder in runs, default: the last one')}),
+    'dataset_stop': T('Stop the generation and keep the frames that are ready.'),
     'list_runs': T('Finished runs that have a passport, with verdicts.'),
 }
 
@@ -68,6 +76,35 @@ def ask(cmd, **kw):
     return r
 
 
+def dataset_status(name):
+    d = None
+    if name:
+        if os.path.basename(name) != name or name in ('.', '..'):
+            raise ToolError('name is a folder in runs, not a path')
+        d = os.path.join(RUNS, name)
+    try:
+        s = sim()('status')['dataset']
+        if s['running'] and (d is None or os.path.basename(s['dir']) == name):
+            return s
+        d = d or s['dir']
+    except (ToolError, OSError, ValueError):
+        if d is None:
+            raise ToolError('The simulator is not running. Give the name of the dataset.')
+    if not d or not os.path.exists(os.path.join(d, 'meta.json')):
+        raise ToolError('There is no finished dataset %s' % (name or ''))
+    r = subprocess.run([sys.executable, os.path.join(aero.ROOT, 'py', 'report.py'), d], stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8')
+    if r.returncode:
+        raise ToolError('The report failed: %s' % r.stderr[-500:])
+    out = {'running': False, 'dir': d, 'report': os.path.join(d, 'report.html')}
+    for k, f in (('check', 'check.json'), ('compare', 'compare.json')):
+        p = os.path.join(d, f)
+        if os.path.exists(p):
+            with open(p, encoding='utf-8') as q:
+                j = json.load(q)
+            out[k] = j if k == 'check' else {'verdict': j['verdict'], 'mechanics_test': j['mechanics_test']}
+    return out
+
+
 def call(name, a):
     if name == 'sim_start':
         try:
@@ -95,6 +132,10 @@ def call(name, a):
         return text(ask('mission', **a))
     if name == 'repeat_run':
         return text(ask('repeat', run=a['run']))
+    if name == 'make_dataset':
+        return text(ask('dataset', **a))
+    if name == 'dataset_status':
+        return text(dataset_status(a.get('name')))
     if name == 'list_runs':
         out = []
         for d in sorted(os.listdir(RUNS)) if os.path.isdir(RUNS) else []:
@@ -114,7 +155,7 @@ def handle(m):
     if meth == 'initialize':
         return {'protocolVersion': p.get('protocolVersion') if p.get('protocolVersion') in ('2024-11-05', '2025-03-26', '2025-06-18') else '2025-06-18',
                 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'aeronautica', 'version': '0.1.0'},
-                'instructions': 'UAV simulator. Everything here is simulated, no real vehicle is controlled. Usual order: sim_start, run_mission, screenshot, list_runs.'}
+                'instructions': 'UAV simulator. Everything here is simulated, no real vehicle is controlled. Usual order: sim_start, run_mission, screenshot, list_runs. Datasets: make_dataset, dataset_status.'}
     if meth == 'ping':
         return {}
     if meth == 'tools/list':

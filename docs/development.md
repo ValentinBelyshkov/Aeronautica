@@ -7,7 +7,8 @@
 3. Дать симулятору ArduPilot, одним из способов:
    - **Windows, быстро:** скачать [готовую сборку](https://github.com/ValentinBelyshkov/Aeronautica/releases/latest) и добавить в `local.json` путь к её папке `sitl`: `"sitl_dir": "C:/…/Aeronautica-0.3.1-win64/sitl"`.
    - **WSL2 или Linux:** собрать [ArduPilot](https://ardupilot.org/dev/docs/building-the-code.html): `./waf configure --board sitl && ./waf copter`. Путь к нему записать в `ardupilot`, имя дистрибутива WSL в `wsl_distro`.
-4. Из корня репозитория:
+4. Один раз дать Godot подготовить модели, это пара минут: `<путь к Godot> --headless --path sim --import`. Графика весит около 190 МБ, поэтому и клонирование не мгновенное.
+5. Из корня репозитория:
 
 ```
 python -c "import sys; sys.path.insert(0, 'py'); import aeronautica; aeronautica.launch()"
@@ -25,7 +26,21 @@ python -c "import sys; sys.path.insert(0, 'py'); import aeronautica; aeronautica
 | `python py/check_sticks.py jolt` | полёт стиками |
 | `python py/check_features.py jolt` | трюки, связь, отказ мотора |
 | `python py/check_builds.py fpv5 hexa18 man63 joke` | сборки из конфигуратора |
+| `python py/check_dataset.py runs/<набор>` | разметка датасета, симулятор не нужен |
 | `python py/check_vr.py` | вид для двух глаз, без шлема |
+
+## Графика
+
+Готовые модели и текстуры лежат в `sim/assets`, пересобирать их не нужно. Если хочется изменить, скрипты в `art/` (нужны Blender 5.2, numpy, Pillow, scipy):
+
+| Команда | Что делает |
+|---|---|
+| `python art/scans.py` | скачивает исходные сканы в `data/scans`, около 640 МБ |
+| `python art/world.py sky people things` | небо, люди, кусты, камни и предметы из сканов |
+| `python art/world.py` | деревья, контейнеры, трава и все текстуры полигона |
+| `python art/air.py` | дроны и самолёт |
+
+У машин, ровера и птиц команда записана в начале файла: `art/ground_cars.py`, `art/ground_rover.py`, `art/live_birds.py`.
 
 ## Сборка для Windows
 

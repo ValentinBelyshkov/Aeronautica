@@ -19,6 +19,7 @@ var status: Label
 var hint: Label
 var phys_btns := {}
 var ds_count: SpinBox
+var scenario := "sky"
 var ip_edit: LineEdit
 var actions: Array[Button] = []
 
@@ -81,6 +82,7 @@ func _ready() -> void:
 		return
 	v.add_child(HSeparator.new())
 	_cap(v, "Датасет с разметкой")
+	_seg(v, [["sky", "Дроны и птицы в небе"], ["range", "Полигон, все классы"]], func(k): scenario = k, scenario)
 	h = HBoxContainer.new()
 	v.add_child(h)
 	ds_count = SpinBox.new()
@@ -91,7 +93,7 @@ func _ready() -> void:
 	ds_count.suffix = "кадров"
 	ds_count.size_flags_horizontal = SIZE_EXPAND_FILL
 	h.add_child(ds_count)
-	var gb := Style.button("Сгенерировать", func(): dataset.emit({"count": int(ds_count.value)}))
+	var gb := Style.button("Сгенерировать", func(): dataset.emit({"count": int(ds_count.value), "scenario": scenario}))
 	h.add_child(gb)
 	actions.append(gb)
 	_cap(v, "Совместный полёт")

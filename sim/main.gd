@@ -1,7 +1,8 @@
 ## Entry point. User options (after --):
 ##   --fly KIND  --count N  --physics standard|jolt|jsbsim   start without the menu
 ##   --place LAT,LON  --size M                                real place instead of the test range
-##   --dataset N  --out NAME  --width W --height H --seed S   generate and quit
+##   --dataset N  --scenario range|sky  --classes drone,bird  --out NAME  --width W --height H --seed S --val 0.15 --masks 0 --depth 0
+##                                                            generate a labelled dataset and quit
 ##   --host | --join IP   --lan    multiplayer, open the bench and telemetry ports to the network
 ##   --mission NAME|FILE  --seed S  --repeat RUN              fly a mission / repeat a run by its passport and quit
 ##   --api PORT  --bench PORT  --hw PORT  --net-port PORT  --quit-after SEC  --no-sitl
@@ -122,6 +123,7 @@ func _ready() -> void:
 		if p[1] != OK:
 			push_warning("порт занят: %s (второй симулятор на этом компьютере?)" % p[0])
 	world.load_range()
+	load("res://world/models_air.gd").warm(self)        # in the background: no freeze at the first take-off
 	if opts.has("place"):
 		var c: PackedStringArray = str(opts["place"]).split(",")
 		await _load_place(float(c[0]), float(c[1]), float(opts.get("size", 1000)), 18, true, true)
@@ -130,7 +132,11 @@ func _ready() -> void:
 	if opts.has("join"):
 		_net("join", str(opts["join"]))
 	if opts.has("dataset"):
-		await _dataset({"count": int(opts["dataset"]), "name": opts.get("out", "dataset_cli"), "width": int(opts.get("width", 960)), "height": int(opts.get("height", 540)), "seed": int(opts.get("seed", 1))})
+		var bad: String = await _dataset(opts.merged({"count": opts["dataset"], "name": opts.get("out", "dataset_cli")}, true))
+		if bad != "":
+			printerr("[dataset] ", bad)
+			get_tree().quit(1)
+			return
 		get_tree().quit()
 	elif opts.has("mission") or opts.has("repeat"):
 		var e := (await fly_repeat(str(opts["repeat"]))) if opts.has("repeat") else (await fly_mission(str(opts["mission"]), {"physics": opts.get("physics", "standard")}))
@@ -449,7 +455,7 @@ func _fpv() -> Transform3D:
 	if v == null:
 		return cam.global_transform
 	var b := v.global_transform.basis * Frames.camera(Vector3(1, 0, -0.18), Vector3(0.18, 0, 1))
-	return Transform3D(b, v.global_position + v.global_transform.basis * ({"plane": Vector3(0.62, 0, 0), "rover": Vector3(0.36, 0, 0.12)}.get(v.kind, Vector3(0.2, 0, -0.04))))
+	return Transform3D(b, v.global_position + v.global_transform.basis * ({"plane": Vector3(0.62, 0, 0), "rover": Vector3(0.36, 0, 0.12)}.get(v.kind, v.model.get("fpv") if v.model.get("fpv") != null else Vector3(0.2, 0, -0.04))))
 
 
 ## The autopilot is a separate program: when it fails to start, say why and try other ports once or twice
@@ -879,27 +885,38 @@ func _report() -> void:
 
 func _on_ds(d: int, tot: int) -> void:
 	hud.ds_bar.value = 100.0 * d / tot
-	hud.ds_lbl.text = "%d из %d  ·  %s" % [d, tot, ds.dir]
+	if opts.has("dataset") and d % 50 == 0:
+		print("[dataset] %d of %d, %.0f per minute" % [d, tot, ds.per_min])
+	hud.ds_lbl.text = "%d из %d  ·  %.0f в минуту  ·  %s" % [d, tot, ds.per_min, ds.dir.get_file()]
 	if ds.last_preview and d % 3 == 1:
 		hud.preview.texture = ImageTexture.create_from_image(ds.last_preview)
 
 
-func _dataset(o: Dictionary) -> String:
-	if ds.running or _loading:
-		return ""
+## Returns "" or a reason
+func _dataset(d: Dictionary) -> String:
+	var bad := "занято" if ds.running or _loading else str(DatasetGen.options(d).get("error", ""))
+	if bad != "":
+		menu.status.text = bad
+		return bad
 	stop_flight()
 	menu.visible = false
 	hud.visible = true
 	hud.ds_box.visible = true
-	var d := await ds.run(o)
+	var q := [gfx.s.duplicate(), gfx.save_on]
+	if not opts.has("quality"):                 # the same pictures on every computer
+		gfx.save_on = false
+		gfx.preset("high")
+	last_run = await ds.run(d)
+	gfx.s = q[0]
+	gfx.save_on = q[1]
+	gfx.apply()
 	hud.ds_box.visible = false
 	hud.visible = false
 	menu.visible = true
-	menu.status.text = "Датасет готов: %s" % d
-	last_run = d
-	print("[dataset] ", d)
-	OS.create_process(AppPaths.python(), [AppPaths.root().path_join("py/report.py"), d] + ([] if opts.has("dataset") or o.has("quiet") else ["--open"]))
-	return d
+	menu.status.text = "Датасет готов, кадров %d: %s" % [ds.done, last_run]
+	print("[dataset] %d frames, %.0f per minute: %s" % [ds.done, ds.per_min, last_run])
+	OS.create_process(AppPaths.python(), [AppPaths.root().path_join("py/report.py"), last_run] + ([] if opts.has("dataset") or d.has("quiet") else ["--open"]))
+	return ""
 
 
 ## Where the frame time goes, ms
@@ -932,7 +949,7 @@ func _api(d: Dictionary) -> Dictionary:
 			return {"ok": true, "zone": world.zone, "origin": [world.lat0, world.lon0, world.alt0], "weather": world.weather, "rtf": snappedf(rtf, 0.01),
 				"fps": Engine.get_frames_per_second(), "perf": _perf(), "vehicles": vehicles.map(func(v): return v.snapshot()), "recording": log.dir, "last_run": last_run,
 				"seed": seed_, "mission": {"running": mission.running, "phase": mission.phase, "run": mission.dir.get_file(), "result": mission.result},
-				"dataset": {"running": ds.running, "done": ds.done, "total": ds.total, "dir": ds.dir},
+				"dataset": {"running": ds.running, "done": ds.done, "total": ds.total, "dir": ds.dir, "per_minute": snappedf(ds.per_min, 0.1)},
 				"bench": {"device": bench.device, "stats": bench.stats, "dir": bench.dir},
 				"hardware": {"online": hw.online(), "messages": hw.mav.msg_count, "armed": hw.mav.armed},
 				"network": {"role": mp.role, "peers": mp.peers(), "ghosts": mp.ghosts.size()}}
@@ -989,13 +1006,15 @@ func _api(d: Dictionary) -> Dictionary:
 				return err.call("нет аппаратов")
 			return {"ok": true, "dir": _record(str(d.get("name", "")).validate_filename())}
 		"dataset":
-			if ds.running or _loading:
-				return err.call("уже идёт генерация или загрузка")
+			var e := "уже идёт генерация или загрузка" if ds.running or _loading else str(DatasetGen.options(d).get("error", ""))
+			if e != "":
+				return err.call(e)
 			d["quiet"] = true
-			if d.has("name"):
-				d["name"] = str(d["name"]).validate_filename()
 			_dataset(d)
 			return {"ok": true, "dir": ds.dir, "total": ds.total}
+		"dataset_stop":
+			ds.stop_flag = true
+			return {"ok": true, "done": ds.done, "dir": ds.dir}
 		"pilot":
 			if d.has("sticks"):
 				var s = d["sticks"]
