@@ -880,7 +880,7 @@ func _report() -> void:
 		hud.say("Сначала включи запись и слетай")
 		return
 	hud.say("Собираю отчёт")
-	OS.create_process(AppPaths.python(), [AppPaths.root().path_join("py/report.py"), last_run, "--open"])
+	_make_report(["--open"])
 
 
 func _on_ds(d: int, tot: int) -> void:
@@ -915,8 +915,15 @@ func _dataset(d: Dictionary) -> String:
 	menu.visible = true
 	menu.status.text = "Датасет готов, кадров %d: %s" % [ds.done, last_run]
 	print("[dataset] %d frames, %.0f per minute: %s" % [ds.done, ds.per_min, last_run])
-	OS.create_process(AppPaths.python(), [AppPaths.root().path_join("py/report.py"), last_run] + ([] if opts.has("dataset") or d.has("quiet") else ["--open"]))
+	_make_report([] if opts.has("dataset") or d.has("quiet") else ["--open"])
 	return ""
+
+
+func _make_report(extra: Array) -> void:
+	if AppPaths.cfg().has("report"):           # the package: a program that needs no Python
+		OS.create_process(AppPaths.root().path_join(str(AppPaths.cfg()["report"])), [last_run] + extra)
+	else:
+		OS.create_process(AppPaths.python(), [AppPaths.root().path_join("py/report.py"), last_run] + extra)
 
 
 ## Where the frame time goes, ms

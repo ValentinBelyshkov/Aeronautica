@@ -262,7 +262,7 @@ def main():
     p.add_argument('dir')
     p.add_argument('--open', action='store_true')
     a = p.parse_args()
-    for f in (sys.stdout, sys.stderr):
+    for f in filter(None, (sys.stdout, sys.stderr)):      # a program without a console has none
         f.reconfigure(encoding='utf-8')
     if not os.path.exists(os.path.join(a.dir, 'meta.json')):
         sys.exit('Отчёт пока есть только для датасетов: в папке нет meta.json')

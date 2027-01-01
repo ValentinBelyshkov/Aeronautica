@@ -75,11 +75,6 @@ func _ready() -> void:
 	var fr := Style.button("Свободный полёт с джойстиком", func(): free.emit(config()))
 	v.add_child(fr)
 	actions.append(fr)
-	if test:
-		status = _wrap(Style.label("", 14, Style.WARN))
-		v.add_child(status)
-		_update()
-		return
 	v.add_child(HSeparator.new())
 	_cap(v, "Датасет с разметкой")
 	_seg(v, [["sky", "Дроны и птицы в небе"], ["range", "Полигон, все классы"]], func(k): scenario = k, scenario)
@@ -96,6 +91,11 @@ func _ready() -> void:
 	var gb := Style.button("Сгенерировать", func(): dataset.emit({"count": int(ds_count.value), "scenario": scenario}))
 	h.add_child(gb)
 	actions.append(gb)
+	if test:
+		status = _wrap(Style.label("", 14, Style.WARN))
+		v.add_child(status)
+		_update()
+		return
 	_cap(v, "Совместный полёт")
 	h = HBoxContainer.new()
 	v.add_child(h)

@@ -16,11 +16,9 @@
 
 ## Download
 
-**[Latest version for Windows 10 and 11](https://github.com/ValentinBelyshkov/Aeronautica/releases/latest)**, about 50 MB. Unpack the whole archive, run `Aeronautica.exe` and press «Лететь» (Fly). The autopilot is included and needs about a minute to get ready.
+**[Latest version for Windows 10 and 11](https://github.com/ValentinBelyshkov/Aeronautica/releases/latest)**, about 250 MB. Unpack the whole archive, run `Aeronautica.exe` and press «Лететь» (Fly). The autopilot is included and needs about a minute to get ready.
 
 The program is not code-signed, so Windows may show a warning. The interface is in Russian for now.
-
-> The pictures and the video on this page show the new graphics. For now they and the datasets exist only [in the source code](docs/development.md), not in the ready-made 0.3.1 build.
 
 ## Features
 

@@ -5,7 +5,7 @@
 1. Поставить [Godot 4.7](https://godotengine.org/download) и Python 3.9 или новее.
 2. Скопировать `configs/local.example.json` в `configs/local.json`, в `godot` вписать путь к Godot.
 3. Дать симулятору ArduPilot, одним из способов:
-   - **Windows, быстро:** скачать [готовую сборку](https://github.com/ValentinBelyshkov/Aeronautica/releases/latest) и добавить в `local.json` путь к её папке `sitl`: `"sitl_dir": "C:/…/Aeronautica-0.3.1-win64/sitl"`.
+   - **Windows, быстро:** скачать [готовую сборку](https://github.com/ValentinBelyshkov/Aeronautica/releases/latest) и добавить в `local.json` путь к её папке `sitl`: `"sitl_dir": "C:/…/Aeronautica-0.4.0-win64/sitl"`.
    - **WSL2 или Linux:** собрать [ArduPilot](https://ardupilot.org/dev/docs/building-the-code.html): `./waf configure --board sitl && ./waf copter`. Путь к нему записать в `ardupilot`, имя дистрибутива WSL в `wsl_distro`.
 4. Один раз дать Godot подготовить модели, это пара минут: `<путь к Godot> --headless --path sim --import`. Графика весит около 190 МБ, поэтому и клонирование не мгновенное.
 5. Из корня репозитория:

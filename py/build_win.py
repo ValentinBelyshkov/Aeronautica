@@ -5,6 +5,7 @@ Needs PyInstaller, the Godot editor (configs/local.json, key "godot"), its relea
 
   build_win.py [template=PATH] [sitl=../tools/sitl]
 """
+import importlib.metadata
 import json
 import os
 import re
@@ -14,6 +15,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aeronautica import ROOT, find_godot
+
+# heavy packages of the developer's Python that the report does not use
+EXTRA = ['scipy', 'matplotlib', 'pandas', 'torch', 'cv2', 'tkinter', 'IPython', 'PyQt5', 'PySide6', 'PIL.ImageQt']
 
 PRESET = '''[preset.0]
 name="win"
@@ -53,6 +57,10 @@ https://github.com/ValentinBelyshkov/Aeronautica
 Справа сразу видно, взлетит ли он, что сгорит и что поменять.
 Собранный дрон летает со своим весом, тягой и батареей.
 Расчёт по типичным деталям, ошибка может быть около 20%%. Для настоящего дрона, тем более с человеком, этого мало.
+
+ДАТАСЕТ С РАЗМЕТКОЙ
+В меню выбрать сценарий и число кадров, нажать «Сгенерировать». Набор появится в папке runs: снимки, рамки YOLO и COCO, маски, глубина.
+В конце разметка проверится сама и откроется отчёт. На реальных снимках такие наборы пока не проверены.
 
 СВЯЗЬ
 Кнопка «Связь»: аналог или цифра, мощность, помехи и карта радиотени вокруг пилота. Помехи видны от первого лица.
@@ -103,8 +111,39 @@ NOTICE = '''Aeronautica includes separate programs and libraries of other author
 - Cygwin runtime libraries (sitl/cyg*.dll), LGPL-3.0-or-later (licenses/Cygwin-LGPL-3.0.txt) and GPL with runtime exceptions, source: https://cygwin.com
 - Godot Engine, MIT, licenses/Godot-MIT.txt and licenses/Godot-thirdparty.txt
 - People: Microsoft Rocketbox, MIT, licenses/Rocketbox-MIT.txt. Skies, surfaces, plants, things: Poly Haven and ambientCG, CC0
-- Python runtime (runner/), PSF License, licenses/Python.txt
+- Python runtime (runner/, report/), PSF License, licenses/Python.txt
+- NumPy (report/), BSD-3-Clause, licenses/NumPy.txt; Pillow (report/), MIT-CMU, licenses/Pillow.txt
 '''
+
+
+def godot(src, *args):
+    return subprocess.run([find_godot(), '--headless', '--path', src] + list(args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+
+
+def clean_source(tmp):
+    """Copy of the files git knows, without leftovers of the working folder. Pictures of the .glb files are packed like jpg:
+    Godot stores them without losses by itself, which is several times larger and looks the same."""
+    if os.path.exists(tmp):
+        shutil.rmtree(tmp)
+    names = subprocess.run(['git', '-c', 'core.quotepath=off', 'ls-files', '-co', '--exclude-standard', 'sim'], cwd=ROOT,
+                           stdout=subprocess.PIPE, check=True).stdout.decode('utf-8').split('\n')
+    for n in filter(None, names):
+        os.makedirs(os.path.dirname(os.path.join(tmp, n)), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, n), os.path.join(tmp, n))
+    src = os.path.join(tmp, 'sim')
+    godot(src, '--import')
+    models = os.path.join(src, 'assets/models')
+    for n in os.listdir(models):
+        if n.endswith(('.jpg.import', '.png.import')):
+            p = os.path.join(models, n)
+            t = open(p, encoding='utf-8').read()
+            t = re.sub(r'compress/mode=\d+', 'compress/mode=1', t)
+            t = re.sub(r'compress/lossy_quality=[\d.]+', 'compress/lossy_quality=0.9', t)
+            t = re.sub(r'detect_3d/compress_to=\d+', 'detect_3d/compress_to=0', t)
+            with open(p, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(t)
+    godot(src, '--import')
+    return src
 
 
 def main():
@@ -119,14 +158,11 @@ def main():
         shutil.rmtree(out)
     os.makedirs(out)
 
-    preset = os.path.join(ROOT, 'sim/export_presets.cfg')
-    with open(preset, 'w', encoding='utf-8') as f:
+    src = clean_source(os.path.join(build, '_src'))
+    with open(os.path.join(src, 'export_presets.cfg'), 'w', encoding='utf-8') as f:
         f.write(PRESET % tpl.replace('\\', '/'))
-    try:
-        r = subprocess.run([find_godot(), '--headless', '--path', os.path.join(ROOT, 'sim'), '--export-release', 'win',
-                            os.path.join(out, 'Aeronautica.exe')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
-    finally:
-        os.remove(preset)
+    r = godot(src, '--export-release', 'win', os.path.join(out, 'Aeronautica.exe'))
+    shutil.rmtree(os.path.dirname(src))
     if r.returncode or not os.path.exists(os.path.join(out, 'Aeronautica.exe')):
         sys.exit('export failed\n' + r.stdout.decode('utf-8', 'replace'))
 
@@ -134,6 +170,10 @@ def main():
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--log-level', 'ERROR', '--onedir', '--console', '--name', 'sitl_runner',
                     '--distpath', tmp, '--workpath', os.path.join(tmp, 'work'), '--specpath', tmp, os.path.join(ROOT, 'py/sitl_runner.py')], check=True)
     shutil.move(os.path.join(tmp, 'sitl_runner'), os.path.join(out, 'runner'))
+    subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--log-level', 'ERROR', '--onedir', '--noconsole', '--name', 'report',
+                    '--paths', os.path.join(ROOT, 'py'), '--distpath', tmp, '--workpath', os.path.join(tmp, 'work2'), '--specpath', tmp]
+                   + [x for m in EXTRA for x in ('--exclude-module', m)] + [os.path.join(ROOT, 'py/report.py')], check=True)
+    shutil.move(os.path.join(tmp, 'report'), os.path.join(out, 'report'))
     shutil.rmtree(tmp)
 
     os.makedirs(os.path.join(out, 'sitl'))
@@ -146,9 +186,12 @@ def main():
     shutil.copytree(os.path.join(ROOT, 'configs/missions'), os.path.join(out, 'configs/missions'))
     shutil.copytree(os.path.join(ROOT, 'licenses'), os.path.join(out, 'licenses'))
     shutil.copy2(os.path.join(sys.base_prefix, 'LICENSE.txt'), os.path.join(out, 'licenses/Python.txt'))
+    for lib in ('NumPy', 'Pillow'):
+        lic = next(f for f in importlib.metadata.files(lib.lower()) if 'dist-info' in str(f) and f.name.startswith('LICENSE'))
+        shutil.copy2(str(lic.locate()), os.path.join(out, 'licenses', lib + '.txt'))
     shutil.copy2(os.path.join(ROOT, 'LICENSE.md'), out)
     with open(os.path.join(out, 'configs/local.json'), 'w', encoding='utf-8') as f:
-        json.dump({'runner': 'runner/sitl_runner.exe', 'sitl_dir': 'sitl', 'test_build': True}, f, indent=1)
+        json.dump({'runner': 'runner/sitl_runner.exe', 'sitl_dir': 'sitl', 'report': 'report/report.exe', 'test_build': True}, f, indent=1)
     for fn, t in (('ПРОЧТИ.txt', README % ver), ('THIRD_PARTY.txt', NOTICE % (commit, commit))):
         with open(os.path.join(out, fn), 'w', encoding='utf-8-sig', newline='\r\n') as f:
             f.write(t)
